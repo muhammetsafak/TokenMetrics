@@ -100,6 +100,40 @@ names):
 
 `tokenmetrics --version` prints the version.
 
+### Updates
+
+TokenMetrics can find and install new releases itself. The interface is Turkish,
+so the labels below are the ones you see in the app. Open Settings and choose
+the **Güncelleme** tab to change them.
+
+| Mode (setting **Güncelleme modu**) | Behavior |
+|---|---|
+| **Kapalı** (Off) | The app makes no update check and no update request on its own. |
+| **Sor** (Ask), the default | The app checks once a day and tells you when a new version exists. You start the installation with **Kur**. |
+| **Otomatik** (Automatic) | The app checks once a day, then downloads and installs the new version by itself. |
+
+- **Manual check.** **Şimdi kontrol et** looks for a new version in every mode,
+  including **Kapalı**. It is the only way to check while updates are off.
+- **Beta channel.** Only stable releases are offered by default. Tick **Beta
+  sürümleri al** to be offered pre-releases as well.
+- **Restart required.** An installed update takes effect after the app restarts.
+  Use **Yeniden başlat**, or quit and start the app yourself. Until then the
+  old version keeps running.
+- **Skipping a version.** **Bu sürümü atla** stops the automatic checks from
+  offering that version. **Şimdi kontrol et** still lists it.
+- **Never downgrades.** Only a version newer than the running one is offered.
+- **Verification.** The downloaded archive is checked against the release's
+  `SHA256SUMS.txt` before anything is replaced. This protects against a damaged
+  download, not against someone who can change the release itself; the binaries
+  are not code signed (see [Design notes](docs/design.md#updates)).
+
+Some installations cannot be updated in place: a Linux install under `/usr`,
+`/opt` or `/snap`, an AppImage, a directory your user cannot write to, and a
+macOS binary that is not inside an `.app` bundle. For these the app only shows
+the new version and offers **Release sayfasını aç**; download the archive from
+the release page and install it as described above. Development builds do not
+check for updates at all.
+
 ## Usage
 
 ### Data Sources
@@ -141,8 +175,14 @@ another computer) or CSV, and import it again. The
 - The log parsers read token counts and metadata (model, time, project
   directory, session ID), not your prompts or answers, and they never put log
   content in error messages.
-- The only network traffic is the Admin API calls listed above, and only for
-  providers you configured.
+- Network traffic is limited to two things. The Admin API calls listed above,
+  and only for providers you configured. And the update check, which asks GitHub
+  Releases for the list of releases and, when an update is installed, downloads the
+  archive. The request carries no usage data, only the app version in the
+  `User-Agent` header, and GitHub sees your IP address as it does for any
+  request. With **Güncelleme modu** set to **Kapalı** in Settings the app makes
+  no update request on its own; it contacts GitHub only when you press **Şimdi
+  kontrol et**.
 - Admin API keys are stored in the OS keychain (macOS Keychain, Windows
   Credential Manager, Linux Secret Service) under the service name
   `TokenMetrics`. The app never writes them to disk, to logs or to export files.

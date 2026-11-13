@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- In-app updates: the app finds new releases on GitHub, verifies the archive
+  against `SHA256SUMS.txt`, installs it in place and applies it on the next
+  restart. Settings has a new **Güncelleme** tab with the modes **Kapalı**,
+  **Sor** (default) and **Otomatik**, an opt-in beta channel and a **Şimdi
+  kontrol et** button that also works while updates are off.
+
 ## [0.1.0] - 2026-11-08
 
 ### Added
