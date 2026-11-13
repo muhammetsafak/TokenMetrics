@@ -222,3 +222,64 @@ type ScanSummaryDTO struct {
 	Canceled   bool       `json:"canceled"`
 	Steps      []ScanStep `json:"steps"`
 }
+
+// Update states (UpdateStatusDTO.State).
+const (
+	UpdateStateIdle        = "idle"
+	UpdateStateChecking    = "checking"
+	UpdateStateUpToDate    = "up_to_date"
+	UpdateStateAvailable   = "available"
+	UpdateStateDownloading = "downloading"
+	UpdateStateInstalled   = "installed" // in place; takes effect after a restart
+	UpdateStateError       = "error"
+	UpdateStateDevBuild    = "dev_build"
+)
+
+// Update modes (UpdateSettingsDTO.Mode).
+const (
+	UpdateModeOff  = "off"
+	UpdateModeAsk  = "ask"
+	UpdateModeAuto = "auto"
+)
+
+// Reasons an update cannot be installed in place (UpdateStatusDTO.NotInstallable).
+const (
+	UpdateNotWritable = "not_writable" // the install directory is not writable
+	UpdateManaged     = "managed"      // a package manager or an AppImage owns it
+	UpdateUnsupported = "unsupported"  // the running binary cannot be located or replaced
+)
+
+// UpdateStatusDTO is the state of the updater; it is also the payload of the
+// update:status event.
+type UpdateStatusDTO struct {
+	// State is one of the UpdateState* values.
+	State          string `json:"state"`
+	CurrentVersion string `json:"currentVersion"`
+	// LatestVersion is the tag of the release that is available, being
+	// installed or installed; empty otherwise.
+	LatestVersion string `json:"latestVersion"`
+	// ReleaseURL is the release page of LatestVersion.
+	ReleaseURL string `json:"releaseUrl"`
+	// NotInstallable is empty when the update can be installed in place, else
+	// one of UpdateNotWritable, UpdateManaged, UpdateUnsupported. The user is
+	// pointed to ReleaseURL then.
+	NotInstallable string `json:"notInstallable"`
+	// Error is the user facing text of the failure when State is "error".
+	Error string `json:"error"`
+	// LastCheckMs is the unix millisecond time of the last successful check, 0
+	// when there was none.
+	LastCheckMs int64 `json:"lastCheckMs"`
+}
+
+// UpdateSettingsDTO is the stored update configuration.
+type UpdateSettingsDTO struct {
+	// Mode is "off", "ask" (default) or "auto".
+	Mode string `json:"mode"`
+	// Beta includes pre-releases.
+	Beta bool `json:"beta"`
+	// SkippedVersion is the release tag the user chose to skip; empty: none.
+	SkippedVersion string `json:"skippedVersion"`
+	// LastCheckMs is the unix millisecond time of the last successful check
+	// (read only: it is ignored when saving).
+	LastCheckMs int64 `json:"lastCheckMs"`
+}

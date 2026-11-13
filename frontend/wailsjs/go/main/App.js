@@ -18,6 +18,10 @@ export function Budgets() {
   return window['go']['main']['App']['Budgets']();
 }
 
+export function CheckForUpdates() {
+  return window['go']['main']['App']['CheckForUpdates']();
+}
+
 export function Compare(arg1) {
   return window['go']['main']['App']['Compare'](arg1);
 }
@@ -50,6 +54,10 @@ export function ImportJSON() {
   return window['go']['main']['App']['ImportJSON']();
 }
 
+export function InstallUpdate() {
+  return window['go']['main']['App']['InstallUpdate']();
+}
+
 export function LimitSettings() {
   return window['go']['main']['App']['LimitSettings']();
 }
@@ -64,6 +72,10 @@ export function ManualRecords() {
 
 export function Meta() {
   return window['go']['main']['App']['Meta']();
+}
+
+export function OpenReleasePage() {
+  return window['go']['main']['App']['OpenReleasePage']();
 }
 
 export function PickSourcePath(arg1) {
@@ -84,6 +96,10 @@ export function ResetPriceOverride(arg1) {
 
 export function ResetSourcePath(arg1) {
   return window['go']['main']['App']['ResetSourcePath'](arg1);
+}
+
+export function RestartToUpdate() {
+  return window['go']['main']['App']['RestartToUpdate']();
 }
 
 export function SaveBudget(arg1) {
@@ -110,8 +126,16 @@ export function SetSourceEnabled(arg1, arg2) {
   return window['go']['main']['App']['SetSourceEnabled'](arg1, arg2);
 }
 
+export function SetUpdateSettings(arg1) {
+  return window['go']['main']['App']['SetUpdateSettings'](arg1);
+}
+
 export function SetWeeklyStart(arg1) {
   return window['go']['main']['App']['SetWeeklyStart'](arg1);
+}
+
+export function SkipUpdate(arg1) {
+  return window['go']['main']['App']['SkipUpdate'](arg1);
 }
 
 export function SourceSettings() {
@@ -128,4 +152,12 @@ export function TimeSeries(arg1, arg2, arg3) {
 
 export function UpdateManualRecord(arg1) {
   return window['go']['main']['App']['UpdateManualRecord'](arg1);
+}
+
+export function UpdateSettings() {
+  return window['go']['main']['App']['UpdateSettings']();
+}
+
+export function UpdateStatus() {
+  return window['go']['main']['App']['UpdateStatus']();
 }

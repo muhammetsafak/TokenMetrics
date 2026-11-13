@@ -1,4 +1,5 @@
-// Package tray puts an icon with a small menu (open, refresh now, quit) in
+// Package tray puts an icon with a small menu (open, refresh now, an optional
+// update item, quit) in
 // the system notification area, so the application keeps running when its
 // window is closed.
 //
@@ -44,6 +45,9 @@ type Options struct {
 	OpenLabel    string
 	RefreshLabel string
 	QuitLabel    string
+	// UpdateLabel is the text of the update item; empty hides the item. It
+	// is changed while running with SetUpdateLabel.
+	UpdateLabel string
 
 	// OnOpen shows the window. It also runs on a left click of the icon on
 	// Windows (elsewhere the click opens the menu).
@@ -52,6 +56,8 @@ type Options struct {
 	OnRefresh func()
 	// OnQuit ends the application.
 	OnQuit func()
+	// OnUpdate runs when the update item is chosen.
+	OnUpdate func()
 }
 
 // icon returns the Windows / Linux icon (and the macOS fallback) for the
@@ -122,10 +128,71 @@ func (s *iconSwitch) due() (alert, ok bool) {
 	return s.want, true
 }
 
+// labelSwitch is iconSwitch for the text of the update item: it remembers the
+// wanted label and the one on the screen. The empty label means "hidden".
+type labelSwitch struct {
+	mu         sync.Mutex
+	want       string
+	touched    bool // set was called, so seed no longer applies
+	applied    string
+	hasApplied bool
+	active     bool
+}
+
+func (s *labelSwitch) set(label string) {
+	s.mu.Lock()
+	s.want, s.touched = label, true
+	s.mu.Unlock()
+}
+
+// seed sets the initial label, unless set was called already.
+func (s *labelSwitch) seed(label string) {
+	s.mu.Lock()
+	if !s.touched {
+		s.want = label
+	}
+	s.mu.Unlock()
+}
+
+func (s *labelSwitch) activate() {
+	s.mu.Lock()
+	s.active = true
+	s.hasApplied = false
+	s.mu.Unlock()
+}
+
+func (s *labelSwitch) deactivate() {
+	s.mu.Lock()
+	s.active = false
+	s.mu.Unlock()
+}
+
+// due returns the label to put on the screen and true when it differs from
+// what is shown (or nothing was shown yet), and records it as shown.
+func (s *labelSwitch) due() (label string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.active || (s.hasApplied && s.applied == s.want) {
+		return "", false
+	}
+	s.applied, s.hasApplied = s.want, true
+	return s.want, true
+}
+
 var (
 	sw     iconSwitch
+	lsw    labelSwitch
 	swWake = make(chan struct{}, 1)
 )
+
+// SetUpdateLabel sets the text of the update item; the empty string hides it.
+// The same value again does nothing. A value set before Start is applied when
+// the tray is ready; after the tray was stopped, the call has no effect. It
+// never blocks.
+func SetUpdateLabel(label string) {
+	lsw.set(label)
+	wakeSwitch()
+}
 
 // SetAlert switches the tray icon to its warning variant (true) or back to
 // the normal one. The same value again does nothing. A value set before Start
@@ -151,6 +218,7 @@ func Start(o Options) (stop func()) {
 	closeDone := func() {
 		once.Do(func() {
 			sw.deactivate()
+			lsw.deactivate()
 			close(done)
 		})
 	}
@@ -160,16 +228,22 @@ func Start(o Options) (stop func()) {
 
 		open := systray.AddMenuItem(o.OpenLabel, "")
 		refresh := systray.AddMenuItem(o.RefreshLabel, "")
+		update := systray.AddMenuItem(o.UpdateLabel, "")
+		if o.UpdateLabel == "" {
+			update.Hide()
+		}
 		systray.AddSeparator()
 		quit := systray.AddMenuItem(o.QuitLabel, "")
 		if runtime.GOOS == "windows" {
 			systray.SetOnTapped(call(o.OnOpen))
 		}
 
-		// The icon is set from its own goroutine and never under a lock: on
-		// macOS the call waits for the main thread, which is busy running
-		// this function.
+		// The icon and the update item are set from their own goroutine and
+		// never under a lock: on macOS the call waits for the main thread,
+		// which is busy running this function.
+		lsw.seed(o.UpdateLabel) // the initial label, unless SetUpdateLabel came first
 		sw.activate()
+		lsw.activate()
 		go func() {
 			for {
 				select {
@@ -178,6 +252,9 @@ func Start(o Options) (stop func()) {
 				case <-swWake:
 					if alert, ok := sw.due(); ok {
 						setIcons(o, alert)
+					}
+					if label, ok := lsw.due(); ok {
+						setUpdateItem(update, label)
 					}
 				}
 			}
@@ -193,6 +270,8 @@ func Start(o Options) (stop func()) {
 					call(o.OnOpen)()
 				case <-refresh.ClickedCh:
 					call(o.OnRefresh)()
+				case <-update.ClickedCh:
+					call(o.OnUpdate)()
 				case <-quit.ClickedCh:
 					call(o.OnQuit)()
 				}
@@ -215,4 +294,14 @@ func call(f func()) func() {
 			go f()
 		}
 	}
+}
+
+// setUpdateItem shows the item with the label, or hides it for the empty one.
+func setUpdateItem(item *systray.MenuItem, label string) {
+	if label == "" {
+		item.Hide()
+		return
+	}
+	item.SetTitle(label)
+	item.Show()
 }

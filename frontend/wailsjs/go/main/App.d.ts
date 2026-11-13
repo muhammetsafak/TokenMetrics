@@ -10,6 +10,8 @@ export function Breakdown(arg1:app.FilterDTO,arg2:string):Promise<app.BreakdownD
 
 export function Budgets():Promise<Array<app.BudgetDTO>>;
 
+export function CheckForUpdates():Promise<app.UpdateStatusDTO>;
+
 export function Compare(arg1:app.FilterDTO):Promise<app.CompareDTO>;
 
 export function DeleteAdminKey(arg1:string):Promise<app.AdminKeyDTO>;
@@ -26,6 +28,8 @@ export function ImportCSV():Promise<app.ImportResultDTO>;
 
 export function ImportJSON():Promise<app.ImportResultDTO>;
 
+export function InstallUpdate():Promise<void>;
+
 export function LimitSettings():Promise<app.LimitSettingsDTO>;
 
 export function Limits():Promise<app.LimitsDTO>;
@@ -33,6 +37,8 @@ export function Limits():Promise<app.LimitsDTO>;
 export function ManualRecords():Promise<app.ManualListDTO>;
 
 export function Meta():Promise<app.MetaDTO>;
+
+export function OpenReleasePage():Promise<void>;
 
 export function PickSourcePath(arg1:string):Promise<boolean>;
 
@@ -43,6 +49,8 @@ export function Rescan():Promise<number>;
 export function ResetPriceOverride(arg1:string):Promise<void>;
 
 export function ResetSourcePath(arg1:string):Promise<void>;
+
+export function RestartToUpdate():Promise<void>;
 
 export function SaveBudget(arg1:app.BudgetDTO):Promise<app.BudgetDTO>;
 
@@ -56,7 +64,11 @@ export function SetPriceOverride(arg1:app.PriceOverrideDTO):Promise<void>;
 
 export function SetSourceEnabled(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetUpdateSettings(arg1:app.UpdateSettingsDTO):Promise<app.UpdateSettingsDTO>;
+
 export function SetWeeklyStart(arg1:app.WeeklyStartDTO):Promise<app.WeeklyStartDTO>;
+
+export function SkipUpdate(arg1:string):Promise<void>;
 
 export function SourceSettings():Promise<Array<app.SourceSettingDTO>>;
 
@@ -65,3 +77,7 @@ export function Summary(arg1:app.FilterDTO):Promise<app.SummaryDTO>;
 export function TimeSeries(arg1:app.FilterDTO,arg2:string,arg3:string):Promise<app.TimeSeriesDTO>;
 
 export function UpdateManualRecord(arg1:app.ManualRecordDTO):Promise<app.ManualRecordDTO>;
+
+export function UpdateSettings():Promise<app.UpdateSettingsDTO>;
+
+export function UpdateStatus():Promise<app.UpdateStatusDTO>;

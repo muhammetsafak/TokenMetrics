@@ -102,6 +102,9 @@ type Config struct {
 	HasKey func(provider string) (bool, error)
 	// Keys is the Admin key storage; it defaults to the OS keychain.
 	Keys KeyStore
+	// Update configures the updater (running version, client, platform
+	// operations); the zero value is a development build that never checks.
+	Update UpdateConfig
 }
 
 // Service is the application service the Wails bindings call. It is safe for
@@ -115,6 +118,7 @@ type Service struct {
 	loc      *time.Location
 	hasKey   func(string) (bool, error)
 	keys     KeyStore
+	upd      *updater
 
 	closeStore bool
 
@@ -162,6 +166,7 @@ func New(cfg Config) (*Service, error) {
 	if s.hasKey == nil {
 		s.hasKey = s.keyConfigured
 	}
+	s.upd = newUpdater(s, cfg.Update)
 	return s, nil
 }
 
@@ -184,8 +189,9 @@ func DefaultRegistry() (*collector.Registry, error) {
 }
 
 // Open starts the real service: it opens the database in the user data
-// directory, loads the device id and registers the collectors.
-func Open(ctx context.Context, logger *slog.Logger) (*Service, error) {
+// directory, loads the device id and registers the collectors. Options adjust
+// the Config the service is built from (WithVersion).
+func Open(ctx context.Context, logger *slog.Logger, opts ...Option) (*Service, error) {
 	dir, err := paths.DataDir()
 	if err != nil {
 		return nil, err
@@ -207,7 +213,11 @@ func Open(ctx context.Context, logger *slog.Logger) (*Service, error) {
 		_ = st.Close()
 		return nil, err
 	}
-	s, err := New(Config{Store: st, DeviceID: deviceID, Registry: reg, Logger: logger})
+	cfg := Config{Store: st, DeviceID: deviceID, Registry: reg, Logger: logger}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	s, err := New(cfg)
 	if err != nil {
 		_ = st.Close()
 		return nil, err
@@ -217,8 +227,11 @@ func Open(ctx context.Context, logger *slog.Logger) (*Service, error) {
 }
 
 // Close closes the database when the service opened it. A running scan must
-// have been canceled and waited for by the caller.
+// have been canceled and waited for by the caller; a running update
+// installation is waited for here (its context is canceled with the
+// application's).
 func (s *Service) Close() error {
+	s.waitUpdates()
 	if !s.closeStore {
 		return nil
 	}

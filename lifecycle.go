@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	_ "embed"
+	"fmt"
 	goruntime "runtime"
+	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -47,6 +49,11 @@ type lifecycle struct {
 	bg       *appsvc.Background
 	notifier *wailsnotify.Notifier
 	stopTray func()
+
+	// updateState is the last state the updater reported; the tray item acts
+	// on it (restart for "installed", Settings > Update otherwise).
+	updateMu    sync.Mutex
+	updateState string
 }
 
 func newLifecycle(app *App) *lifecycle {
@@ -65,7 +72,8 @@ func (l *lifecycle) startup(ctx context.Context) {
 			onAlert = tray.SetAlert
 		}
 		l.bg = appsvc.NewBackground(svc, appsvc.BackgroundConfig{
-			Notifier: l.notifier,
+			Notifier:      l.notifier,
+			CloseNotifier: l.notifier.Close,
 			// A background scan reports its end like a manual one, so the
 			// dashboard reloads; it stays quiet while it runs.
 			OnDone: func(sum appsvc.ScanSummaryDTO) {
@@ -74,6 +82,9 @@ func (l *lifecycle) startup(ctx context.Context) {
 			// The tray shows its warning icon while a budget is over its
 			// threshold (independent of the notification setting).
 			OnBudgetAlert: onAlert,
+			// The updater's state changes reach the frontend as events and
+			// the tray as its update item.
+			OnUpdateStatus: l.onUpdateStatus,
 		})
 		if err := l.bg.Start(l.app.ctx); err != nil {
 			l.app.log.Error("start background refresh", "error", err)
@@ -95,6 +106,7 @@ func (l *lifecycle) startup(ctx context.Context) {
 			OnOpen:           l.showWindow,
 			OnRefresh:        l.refresh,
 			OnQuit:           func() { runtime.Quit(l.app.ctx) },
+			OnUpdate:         l.onTrayUpdate,
 		})
 	}
 }
@@ -108,9 +120,8 @@ func (l *lifecycle) shutdown(ctx context.Context) {
 	if l.bg != nil {
 		l.bg.Stop()
 	}
-	if l.notifier != nil {
-		l.notifier.Close()
-	}
+	// The notifier is closed by l.bg.Stop (through BackgroundConfig.
+	// CloseNotifier), once no delivery is running.
 	l.app.shutdown(ctx)
 }
 
@@ -140,4 +151,47 @@ func (l *lifecycle) refresh() {
 // started a second time.
 func (l *lifecycle) onSecondLaunch(options.SecondInstanceData) {
 	go l.showWindow() // keep the platform's message loop free
+}
+
+// updateTrayLabel words the tray item of an update state; empty hides it.
+func updateTrayLabel(st appsvc.UpdateStatusDTO) string {
+	switch st.State {
+	case appsvc.UpdateStateAvailable:
+		return fmt.Sprintf("Güncelleme var: %s", st.LatestVersion)
+	case appsvc.UpdateStateInstalled:
+		return fmt.Sprintf("Yeniden başlat (%s)", st.LatestVersion)
+	}
+	return ""
+}
+
+// onUpdateStatus publishes a state change of the updater: the update:status
+// event and the tray item.
+func (l *lifecycle) onUpdateStatus(st appsvc.UpdateStatusDTO) {
+	l.updateMu.Lock()
+	l.updateState = st.State
+	l.updateMu.Unlock()
+	if l.app.ctx != nil {
+		runtime.EventsEmit(l.app.ctx, eventUpdateStatus, st)
+	}
+	if l.tray {
+		tray.SetUpdateLabel(updateTrayLabel(st))
+	}
+}
+
+// onTrayUpdate is the click on the tray's update item: restart into an
+// installed update, otherwise show Settings > Update.
+func (l *lifecycle) onTrayUpdate() {
+	l.updateMu.Lock()
+	state := l.updateState
+	l.updateMu.Unlock()
+	if state == appsvc.UpdateStateInstalled {
+		if err := l.app.RestartToUpdate(); err != nil {
+			l.app.log.Error("restart to update", "error", err)
+		}
+		return
+	}
+	l.showWindow()
+	if ctx := l.app.ctx; ctx != nil {
+		runtime.EventsEmit(ctx, eventUpdateOpenSettings)
+	}
 }

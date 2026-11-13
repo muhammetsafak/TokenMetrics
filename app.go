@@ -12,12 +12,20 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	appsvc "github.com/muhammetsafak/TokenMetrics/internal/app"
+	"github.com/muhammetsafak/TokenMetrics/internal/update"
 )
 
 // Events the frontend listens to.
 const (
 	eventScanProgress = "scan:progress"
 	eventScanDone     = "scan:done"
+	// eventUpdateStatus carries an UpdateStatusDTO on every state change of
+	// the updater.
+	eventUpdateStatus = "update:status"
+	// eventUpdateOpenSettings asks the frontend to show Settings > Update (the
+	// tray item of an available update emits it, after it brought the window
+	// forward). It has no payload.
+	eventUpdateOpenSettings = "update:open-settings"
 )
 
 // shutdownScanWait bounds how long shutdown waits for a running scan.
@@ -30,28 +38,42 @@ type App struct {
 	cancel context.CancelFunc
 	log    *slog.Logger
 
+	// version is the release version ("dev" for a local build).
+	version string
+
 	svc     *appsvc.Service
 	initErr error
 
 	scans sync.WaitGroup
+
+	// restartTarget is the application to start once this process is gone
+	// (RestartToUpdate); empty when no restart was asked for.
+	restartMu     sync.Mutex
+	restartTarget string
 }
 
-// NewApp creates a new App application struct
-func NewApp() *App {
-	return &App{log: slog.New(slog.NewTextHandler(os.Stderr, nil))}
+// NewApp creates a new App application struct. version is the release version
+// of the running build.
+func NewApp(version string) *App {
+	return &App{version: version, log: slog.New(slog.NewTextHandler(os.Stderr, nil))}
 }
 
 // startup opens the service and starts the first scan in the background. An
 // open failure is kept and returned by every binding so the UI can show it.
 func (a *App) startup(ctx context.Context) {
 	a.ctx, a.cancel = context.WithCancel(ctx)
-	svc, err := appsvc.Open(a.ctx, a.log)
+	svc, err := appsvc.Open(a.ctx, a.log, appsvc.WithVersion(a.version))
 	if err != nil {
 		a.log.Error("open service", "error", err)
 		a.initErr = err
 		return
 	}
 	a.svc = svc
+	// What a previous update left next to the application goes first; a
+	// failure is only worth a log line.
+	if err := svc.CleanupUpdateLeftovers(); err != nil {
+		a.log.Warn("clean up after update", "error", err)
+	}
 	_, _ = a.startScan()
 }
 
@@ -382,6 +404,117 @@ func (a *App) DeleteBudget(id int64) error {
 		return err
 	}
 	return svc.DeleteBudget(a.ctx, id)
+}
+
+// ---- update ---------------------------------------------------------------
+//
+// Progress and results arrive as update:status events (UpdateStatusDTO); the
+// bindings below start the work or read the state.
+
+// UpdateStatus returns the state of the updater.
+func (a *App) UpdateStatus() (appsvc.UpdateStatusDTO, error) {
+	svc, err := a.service()
+	if err != nil {
+		return appsvc.UpdateStatusDTO{}, err
+	}
+	return svc.UpdateStatus(a.ctx)
+}
+
+// UpdateSettings returns the update mode (off, ask, auto), the channel and the
+// skipped version.
+func (a *App) UpdateSettings() (appsvc.UpdateSettingsDTO, error) {
+	svc, err := a.service()
+	if err != nil {
+		return appsvc.UpdateSettingsDTO{}, err
+	}
+	return svc.UpdateSettings(a.ctx)
+}
+
+// SetUpdateSettings saves the update mode, the channel and the skipped version.
+func (a *App) SetUpdateSettings(in appsvc.UpdateSettingsDTO) (appsvc.UpdateSettingsDTO, error) {
+	svc, err := a.service()
+	if err != nil {
+		return appsvc.UpdateSettingsDTO{}, err
+	}
+	return svc.SetUpdateSettings(a.ctx, in)
+}
+
+// CheckForUpdates is the user's explicit "check now" and runs whatever the
+// mode: "off" stops only the scheduled checks. A local ("dev") build answers
+// with the dev_build state and makes no request.
+func (a *App) CheckForUpdates() (appsvc.UpdateStatusDTO, error) {
+	svc, err := a.service()
+	if err != nil {
+		return appsvc.UpdateStatusDTO{}, err
+	}
+	return svc.CheckForUpdates(a.ctx)
+}
+
+// InstallUpdate downloads, verifies and installs the available release. It
+// returns at once; progress and the result arrive as update:status events.
+func (a *App) InstallUpdate() error {
+	svc, err := a.service()
+	if err != nil {
+		return err
+	}
+	return svc.InstallUpdate(a.ctx)
+}
+
+// SkipUpdate stops offering the release with this tag.
+func (a *App) SkipUpdate(version string) error {
+	svc, err := a.service()
+	if err != nil {
+		return err
+	}
+	return svc.SkipUpdate(a.ctx, version)
+}
+
+// RestartToUpdate quits the application and starts the installed update. The
+// new process is started when this one is gone (see relaunch): it needs the
+// single-instance lock, which this process holds until then.
+func (a *App) RestartToUpdate() error {
+	svc, err := a.service()
+	if err != nil {
+		return err
+	}
+	target, err := svc.PrepareRestart()
+	if err != nil {
+		return err
+	}
+	a.restartMu.Lock()
+	a.restartTarget = target
+	a.restartMu.Unlock()
+	runtime.Quit(a.ctx)
+	return nil
+}
+
+// relaunch starts the updated application when RestartToUpdate asked for it.
+// main calls it after the Wails run loop has ended, as late as the shutdown
+// allows (see update.Restart).
+func (a *App) relaunch() error {
+	a.restartMu.Lock()
+	target := a.restartTarget
+	a.restartTarget = ""
+	a.restartMu.Unlock()
+	if target == "" {
+		return nil
+	}
+	return update.Restart(target)
+}
+
+// OpenReleasePage opens the release page of the available update in the
+// browser. Only pages of this project's releases are opened.
+func (a *App) OpenReleasePage() error {
+	svc, err := a.service()
+	if err != nil {
+		return err
+	}
+	url, err := svc.ReleasePageURL()
+	if err != nil {
+		return err
+	}
+	runtime.BrowserOpenURL(a.ctx, url)
+	return nil
 }
 
 // ---- data -----------------------------------------------------------------

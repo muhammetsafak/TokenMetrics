@@ -40,8 +40,16 @@ const (
 // BackgroundConfig configures a Background. The zero value is usable (no
 // notifications, no events, default timing).
 type BackgroundConfig struct {
-	// Notifier shows the budget notifications. Nil: no notifications.
+	// Notifier shows the notifications (budget and update messages). Every
+	// delivery goes through one bounded notify.Dispatcher the Background
+	// wraps around it, so a notification that hangs (a permission dialog)
+	// never holds Stop or the shutdown longer than StopTimeout. Nil: no
+	// notifications.
 	Notifier notify.Notifier
+	// CloseNotifier releases the resources of Notifier. Stop calls it once
+	// the deliveries ended, and skips it when one is stuck (it must not run
+	// concurrently with a delivery). May be nil.
+	CloseNotifier func()
 	// OnProgress and OnDone report the scans the background refresh runs, like
 	// the scan:progress and scan:done events of a manual scan. Both may be nil.
 	// OnDone is called for a finished scan only when there is news: data was
@@ -57,6 +65,12 @@ type BackgroundConfig struct {
 	// the delivery. A check that failed does not call it. May be nil. It must
 	// not block.
 	OnBudgetAlert func(alert bool)
+	// OnUpdateStatus receives every state change of the updater (the
+	// update:status event, the tray item). It must not block. May be nil.
+	OnUpdateStatus func(UpdateStatusDTO)
+	// UpdateAfter replaces time.After for the timer of the scheduled update
+	// check (tests); nil uses time.After.
+	UpdateAfter func(d time.Duration) <-chan time.Time
 	// Scheduler tunes the debounce and retry delay (tests); its zero value
 	// uses the defaults.
 	Scheduler ingest.Config
@@ -75,6 +89,11 @@ type Background struct {
 	svc   *Service
 	cfg   BackgroundConfig
 	sched *ingest.Scheduler
+
+	// dispMu guards disp, the dispatcher around cfg.Notifier (made on first
+	// use, so a notifier set after NewBackground is wrapped as well).
+	dispMu sync.Mutex
+	disp   *notify.Dispatcher
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -95,6 +114,25 @@ func NewBackground(svc *Service, cfg BackgroundConfig) *Background {
 		cfg.Scheduler.Logger = svc.log
 	}
 	return &Background{svc: svc, cfg: cfg, evalCh: make(chan struct{}, 1)}
+}
+
+// dispatcher returns the bounded path to the notifier; nil without one.
+func (b *Background) dispatcher() *notify.Dispatcher {
+	b.dispMu.Lock()
+	defer b.dispMu.Unlock()
+	if b.disp == nil && b.cfg.Notifier != nil {
+		b.disp = notify.NewDispatcher(b.cfg.Notifier, b.cfg.CloseNotifier)
+	}
+	return b.disp
+}
+
+// notifier is dispatcher as a notify.Notifier: a nil interface without one
+// (not a typed nil).
+func (b *Background) notifier() notify.Notifier {
+	if d := b.dispatcher(); d != nil {
+		return d
+	}
+	return nil
 }
 
 // Start begins watching and scheduling. It returns once the file watches are
@@ -139,13 +177,25 @@ func (b *Background) Start(ctx context.Context) error {
 		b.evaluateLoop(ctx)
 	}()
 	b.signalEvaluate()
+
+	// The update check runs on its own timer; the update notifications go
+	// through the same Notifier as the budget ones.
+	b.svc.SetUpdateObserver(b.cfg.OnUpdateStatus)
+	b.svc.SetUpdateNotifier(b.notifier())
+	b.wg.Add(1)
+	go func() {
+		defer b.wg.Done()
+		b.updateLoop(ctx)
+	}()
 	return nil
 }
 
 // Stop ends the background work and waits for it, including a scan it
-// started, for at most StopTimeout; on a timeout it logs a warning and
-// returns (the work was canceled and ends on its own). It is safe to call
-// more than once and without Start.
+// started, and for the notifications being delivered, for at most StopTimeout
+// in all; on a timeout it logs a warning and returns (the work was canceled
+// and ends on its own). Notifications never hold it: the dispatcher releases
+// whoever waits for one the moment Stop begins. It is safe to call more than
+// once and without Start.
 func (b *Background) Stop() {
 	b.mu.Lock()
 	cancel, sched := b.cancel, b.sched
@@ -155,7 +205,17 @@ func (b *Background) Stop() {
 	}
 	b.svc.SetScanObserver(nil)
 	b.svc.SetBudgetStateObserver(nil)
+	b.svc.SetUpdateObserver(nil)
+	b.svc.SetUpdateNotifier(nil) // no update delivery starts after it
+	disp := b.dispatcher()
+	if disp != nil {
+		// Whoever waits for a notification (the budget check, the update
+		// check or install) returns now, so the waits below do not depend on
+		// one.
+		disp.Release()
+	}
 	cancel()
+	deadline := time.Now().Add(b.cfg.StopTimeout)
 	done := make(chan struct{})
 	go func() {
 		sched.Stop()
@@ -166,6 +226,13 @@ func (b *Background) Stop() {
 	case <-done:
 	case <-time.After(b.cfg.StopTimeout):
 		b.svc.log.Warn("background work did not stop in time; continuing shutdown")
+	}
+	if disp != nil {
+		// Deliveries still running get what is left of the StopTimeout; then
+		// the notifier is closed, unless one is stuck.
+		if !disp.Shutdown(time.Until(deadline)) {
+			b.svc.log.Warn("a notification is still being delivered; leaving it behind")
+		}
 	}
 }
 
@@ -185,6 +252,47 @@ func (b *Background) evaluateLoop(ctx context.Context) {
 			if _, err := b.evaluateBudgets(ctx); err != nil && ctx.Err() == nil {
 				b.svc.log.Warn("budget check failed", "error", err)
 			}
+		}
+	}
+}
+
+// updateLoop runs the scheduled update check: 30 seconds after startup (not
+// when one ran within the last 24 hours), then every 24 hours. A change of the
+// update settings re-evaluates the schedule.
+func (b *Background) updateLoop(ctx context.Context) {
+	after := b.cfg.UpdateAfter
+	if after == nil {
+		after = time.After
+	}
+	u := b.svc.upd
+	startup := true
+	// The first evaluation below already sees the settings; a change that was
+	// signaled before the loop started needs no second one.
+	select {
+	case <-u.wake:
+	default:
+	}
+	for {
+		var fire <-chan time.Time
+		delay, on, err := u.nextCheckDelay(ctx, startup)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			b.svc.log.Warn("update schedule", "error", err)
+			delay, on = UpdateRetryDelay, true
+		}
+		if on {
+			fire = after(delay)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-u.wake:
+			startup = true
+		case <-fire:
+			b.svc.runScheduledUpdateCheck(ctx)
+			startup = false
 		}
 	}
 }
@@ -420,14 +528,15 @@ func mergeSteps(prev *ScanSummaryDTO, fresh []ScanStep, all []collector.Collecto
 // threshold right now. That part runs even when the notifications are off or
 // there is no Notifier.
 func (b *Background) evaluateBudgets(ctx context.Context) (int, error) {
-	if b.cfg.Notifier == nil && b.cfg.OnBudgetAlert == nil {
+	if b.notifier() == nil && b.cfg.OnBudgetAlert == nil {
 		return 0, nil
 	}
 	enabled := true
 	if _, err := b.svc.st.GetSetting(ctx, SettingBudgetNotifications, &enabled); err != nil {
 		return 0, err
 	}
-	notifying := enabled && b.cfg.Notifier != nil
+	notifier := b.notifier()
+	notifying := enabled && notifier != nil
 	if !notifying && b.cfg.OnBudgetAlert == nil {
 		return 0, nil
 	}
@@ -462,7 +571,7 @@ func (b *Background) evaluateBudgets(ctx context.Context) (int, error) {
 	sent := 0
 	var errs []error
 	for _, br := range breaches {
-		if err := b.cfg.Notifier.Notify(ctx, breachMessage(br)); err != nil {
+		if err := notifier.Notify(ctx, breachMessage(br)); err != nil {
 			errs = append(errs, fmt.Errorf("notify budget %d: %w", br.BudgetID, err))
 			continue
 		}

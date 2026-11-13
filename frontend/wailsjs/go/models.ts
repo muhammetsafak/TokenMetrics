@@ -1041,6 +1041,48 @@ export namespace app {
 		}
 	}
 	
+	export class UpdateSettingsDTO {
+	    mode: string;
+	    beta: boolean;
+	    skippedVersion: string;
+	    lastCheckMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateSettingsDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.beta = source["beta"];
+	        this.skippedVersion = source["skippedVersion"];
+	        this.lastCheckMs = source["lastCheckMs"];
+	    }
+	}
+	export class UpdateStatusDTO {
+	    state: string;
+	    currentVersion: string;
+	    latestVersion: string;
+	    releaseUrl: string;
+	    notInstallable: string;
+	    error: string;
+	    lastCheckMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateStatusDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.currentVersion = source["currentVersion"];
+	        this.latestVersion = source["latestVersion"];
+	        this.releaseUrl = source["releaseUrl"];
+	        this.notInstallable = source["notInstallable"];
+	        this.error = source["error"];
+	        this.lastCheckMs = source["lastCheckMs"];
+	    }
+	}
 
 }
 

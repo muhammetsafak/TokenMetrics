@@ -69,3 +69,73 @@ func TestOptionsIconFallsBack(t *testing.T) {
 		t.Error("template variants")
 	}
 }
+
+func TestLabelSwitchAppliesOnlyChanges(t *testing.T) {
+	var s labelSwitch
+
+	// Before the tray is ready nothing is due, even with a value set.
+	s.set("Güncelleme var: v1.2.0")
+	if _, ok := s.due(); ok {
+		t.Fatal("due before activate")
+	}
+
+	// Once ready, the label set earlier is shown.
+	s.activate()
+	if label, ok := s.due(); !ok || label != "Güncelleme var: v1.2.0" {
+		t.Fatalf("first due = (%q, %v)", label, ok)
+	}
+	// The same label again is not set twice.
+	s.set("Güncelleme var: v1.2.0")
+	if _, ok := s.due(); ok {
+		t.Fatal("same label due again")
+	}
+
+	// The empty label hides the item, once.
+	s.set("")
+	if label, ok := s.due(); !ok || label != "" {
+		t.Fatalf("hide = (%q, %v), want (\"\", true)", label, ok)
+	}
+	if _, ok := s.due(); ok {
+		t.Fatal("hide due twice")
+	}
+
+	// A change and its undo before the tray looked at it is not due.
+	s.set("a")
+	s.set("")
+	if _, ok := s.due(); ok {
+		t.Fatal("net no change was due")
+	}
+
+	// A stopped tray takes nothing.
+	s.deactivate()
+	s.set("b")
+	if _, ok := s.due(); ok {
+		t.Fatal("due after deactivate")
+	}
+}
+
+func TestLabelSwitchSeed(t *testing.T) {
+	var s labelSwitch
+	s.seed("initial")
+	s.activate()
+	if label, ok := s.due(); !ok || label != "initial" {
+		t.Fatalf("seeded due = (%q, %v)", label, ok)
+	}
+
+	// A label set before the tray was ready wins over the seed.
+	var t2 labelSwitch
+	t2.set("early")
+	t2.seed("initial")
+	t2.activate()
+	if label, ok := t2.due(); !ok || label != "early" {
+		t.Fatalf("early set lost to the seed: (%q, %v)", label, ok)
+	}
+
+	// The empty seed means hidden: the first due says so.
+	var t3 labelSwitch
+	t3.seed("")
+	t3.activate()
+	if label, ok := t3.due(); !ok || label != "" {
+		t.Fatalf("empty seed due = (%q, %v), want (\"\", true)", label, ok)
+	}
+}

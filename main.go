@@ -27,7 +27,7 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := NewApp()
+	app := NewApp(version)
 	life := newLifecycle(app)
 
 	// Create application with options
@@ -60,5 +60,10 @@ func main() {
 
 	if err != nil {
 		println("Error:", err.Error())
+	}
+	// Last of all: an update that is waiting for a restart starts its new
+	// process now that this one has closed everything.
+	if err := app.relaunch(); err != nil {
+		println("Error: restart:", err.Error())
 	}
 }
