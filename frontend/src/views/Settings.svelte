@@ -5,6 +5,8 @@
   import Prices from './settings/Prices.svelte'
   import Limits from './settings/Limits.svelte'
   import Budgets from './settings/Budgets.svelte'
+  import Updates from './settings/Updates.svelte'
+  import { settingsTabRequest, type SettingsTabId } from '../lib/stores'
 
   const TABS = [
     { id: 'sources', label: 'Kaynaklar' },
@@ -12,10 +14,19 @@
     { id: 'prices', label: 'Fiyatlar' },
     { id: 'limits', label: 'Limitler' },
     { id: 'budgets', label: 'Bütçeler' },
-  ] as const
+    { id: 'updates', label: 'Güncelleme' },
+  ] as const satisfies readonly { id: SettingsTabId; label: string }[]
   type TabId = (typeof TABS)[number]['id']
 
   let active = $state<TabId>('sources')
+
+  // The update banner and the tray ask for a section; take the request and clear it.
+  $effect(() => {
+    const requested = $settingsTabRequest
+    if (requested === null) return
+    active = requested
+    settingsTabRequest.set(null)
+  })
   const tabEls: Record<string, HTMLButtonElement | undefined> = {}
 
   function onKey(e: KeyboardEvent, i: number) {
@@ -58,8 +69,10 @@
       <Prices />
     {:else if active === 'limits'}
       <Limits />
-    {:else}
+    {:else if active === 'budgets'}
       <Budgets />
+    {:else}
+      <Updates />
     {/if}
   </div>
 </div>

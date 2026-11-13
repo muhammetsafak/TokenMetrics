@@ -164,3 +164,8 @@ export function spansDays(buckets: number[]): boolean {
 export function localTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
+
+/** "0.2.0" -> "v0.2.0"; tags and "dev" stay as they are. */
+export function versionLabel(v: string): string {
+  return /^\d/.test(v) ? `v${v}` : v
+}

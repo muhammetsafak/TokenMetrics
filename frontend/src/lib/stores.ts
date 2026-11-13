@@ -6,9 +6,12 @@ import {
   errorMessage,
   onScanDone,
   onScanProgress,
+  onUpdateOpenSettings,
+  onUpdateStatus,
   type Bucket,
   type Filter,
   type MetaData,
+  type UpdateStatusData,
 } from './api'
 import * as scanReducer from './scanState'
 
@@ -26,6 +29,21 @@ export const VIEWS: { id: ViewId; label: string }[] = [
 ]
 
 export const view = writable<ViewId>('overview')
+
+/** Sections of the settings screen. */
+export type SettingsTabId = 'sources' | 'keys' | 'prices' | 'limits' | 'budgets' | 'updates'
+
+/**
+ * A request to show a settings section (the update banner and the tray ask for
+ * "updates"). Settings consumes it, on mount or while open, and resets it to null.
+ */
+export const settingsTabRequest = writable<SettingsTabId | null>(null)
+
+/** Shows the settings screen on the Güncelleme section. */
+export function openUpdateSettings(): void {
+  settingsTabRequest.set('updates')
+  view.set('settings')
+}
 
 // ---- filter ---------------------------------------------------------------
 
@@ -183,10 +201,12 @@ export function initApp(): () => void {
     scan.update((s) => scanReducer.onDone(s, sum))
     dataVersion.update((n) => n + 1)
   })
+  const offUpdates = initUpdates()
   void refreshMeta()
   return () => {
     offProgress()
     offDone()
+    offUpdates()
   }
 }
 
@@ -194,6 +214,57 @@ export function initApp(): () => void {
 dataVersion.subscribe(() => {
   if (get(meta) !== null) void refreshMeta()
 })
+
+// ---- updates --------------------------------------------------------------
+
+/**
+ * State of the updater, the single source of the update banner and the
+ * settings section. Fed by the update:status event; null until the first answer.
+ */
+export const updateStatus = writable<UpdateStatusData | null>(null)
+
+/**
+ * Banner dismissals of this session: "<state>:<version>" keys. A new version, or
+ * the move from "available" to "installed", shows the banner again.
+ */
+export const dismissedUpdateBanners = writable<ReadonlySet<string>>(new Set())
+
+export function dismissUpdateBanner(st: UpdateStatusData): void {
+  dismissedUpdateBanners.update((set) => new Set(set).add(`${st.state}:${st.latestVersion}`))
+}
+
+/** The banner shows for an available or installed update that was not dismissed. */
+export const updateBanner: Readable<UpdateStatusData | null> = derived(
+  [updateStatus, dismissedUpdateBanners],
+  ([$st, $dismissed]) => {
+    if (!$st || ($st.state !== 'available' && $st.state !== 'installed')) return null
+    return $dismissed.has(`${$st.state}:${$st.latestVersion}`) ? null : $st
+  },
+)
+
+function initUpdates(): () => void {
+  // The event is newer than any snapshot, so a snapshot that arrives after an
+  // event is dropped.
+  let sawEvent = false
+  const offStatus = onUpdateStatus((st) => {
+    sawEvent = true
+    updateStatus.set(st)
+  })
+  const offOpen = onUpdateOpenSettings(openUpdateSettings)
+  api
+    .updateStatus()
+    .then((st) => {
+      if (!sawEvent) updateStatus.set(st)
+    })
+    .catch(() => {
+      // The updater is optional chrome: without a status there is no banner,
+      // and the settings section shows its own load error.
+    })
+  return () => {
+    offStatus()
+    offOpen()
+  }
+}
 
 // ---- loader ---------------------------------------------------------------
 

@@ -6,6 +6,7 @@ import {
   AdminKeys,
   Breakdown,
   Budgets,
+  CheckForUpdates,
   Compare,
   DeleteAdminKey,
   DeleteBudget,
@@ -14,26 +15,33 @@ import {
   ExportData,
   ImportCSV,
   ImportJSON,
+  InstallUpdate,
   LimitSettings,
   Limits,
   ManualRecords,
   Meta,
+  OpenReleasePage,
   PickSourcePath,
   Prices,
   Rescan,
   ResetPriceOverride,
   ResetSourcePath,
+  RestartToUpdate,
   SaveBudget,
   SaveLimit,
   Sessions,
   SetAdminKey,
   SetPriceOverride,
   SetSourceEnabled,
+  SetUpdateSettings,
   SetWeeklyStart,
+  SkipUpdate,
   SourceSettings,
   Summary,
   TimeSeries,
   UpdateManualRecord,
+  UpdateSettings,
+  UpdateStatus,
 } from '../../wailsjs/go/main/App'
 import { EventsOn } from '../../wailsjs/runtime/runtime'
 import type { app } from '../../wailsjs/go/models'
@@ -67,6 +75,24 @@ export type ManualRecord = app.ManualRecordDTO
 export type ManualList = app.ManualListDTO
 export type ImportResult = app.ImportResultDTO
 export type ExportResult = app.ExportResultDTO
+
+export type UpdateStatusData = app.UpdateStatusDTO
+export type UpdateSettingsData = app.UpdateSettingsDTO
+
+/** UpdateStatusData.state values (see internal/app/dto.go). */
+export type UpdateState =
+  | 'idle'
+  | 'checking'
+  | 'up_to_date'
+  | 'available'
+  | 'downloading'
+  | 'installed'
+  | 'error'
+  | 'dev_build'
+/** UpdateSettingsData.mode values. */
+export type UpdateMode = 'off' | 'ask' | 'auto'
+/** UpdateStatusData.notInstallable values; '' when the update can be installed in place. */
+export type UpdateNotInstallable = '' | 'not_writable' | 'managed' | 'unsupported'
 
 export type ScanStep = app.ScanStep
 export type ScanSummary = app.ScanSummaryDTO
@@ -117,6 +143,19 @@ export const api = {
   importCsv: () => ImportCSV(),
   importJson: () => ImportJSON(),
   exportData: (format: 'csv' | 'json', f: Filter) => ExportData(format, f),
+
+  // Updates. Install and restart answer at once; the progress arrives as
+  // update:status events.
+  updateStatus: () => UpdateStatus(),
+  updateSettings: () => UpdateSettings(),
+  setUpdateSettings: (s: UpdateSettingsData) => SetUpdateSettings(s),
+  /** The user's explicit check; it runs in every mode, "off" included. */
+  checkForUpdates: () => CheckForUpdates(),
+  installUpdate: () => InstallUpdate(),
+  skipUpdate: (version: string) => SkipUpdate(version),
+  restartToUpdate: () => RestartToUpdate(),
+  /** Opens the release page of the available or installed release in the browser. */
+  openReleasePage: () => OpenReleasePage(),
 }
 
 /** Subscribes to scan progress; returns the unsubscribe function. */
@@ -127,6 +166,16 @@ export function onScanProgress(cb: (step: ScanStep) => void): () => void {
 /** Subscribes to the end of a scan; returns the unsubscribe function. */
 export function onScanDone(cb: (sum: ScanSummary) => void): () => void {
   return EventsOn('scan:done', (sum: ScanSummary) => cb(sum))
+}
+
+/** Subscribes to updater state changes; returns the unsubscribe function. */
+export function onUpdateStatus(cb: (st: UpdateStatusData) => void): () => void {
+  return EventsOn('update:status', (st: UpdateStatusData) => cb(st))
+}
+
+/** Subscribes to the tray's "open the update settings" request; returns the unsubscribe function. */
+export function onUpdateOpenSettings(cb: () => void): () => void {
+  return EventsOn('update:open-settings', () => cb())
 }
 
 export function errorMessage(e: unknown): string {

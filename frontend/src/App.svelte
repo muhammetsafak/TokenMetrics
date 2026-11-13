@@ -13,6 +13,7 @@
   } from './lib/stores'
   import FilterBar from './components/FilterBar.svelte'
   import Logo from './components/Logo.svelte'
+  import UpdateBanner from './components/UpdateBanner.svelte'
   import Compare from './views/Compare.svelte'
   import Data from './views/Data.svelte'
   import Limits from './views/Limits.svelte'
@@ -111,6 +112,8 @@
       </ul>
     </details>
   {/if}
+
+  <UpdateBanner />
 
   {#if $view === 'overview' || $view === 'compare' || $view === 'projects'}
     <div class="filters card">
