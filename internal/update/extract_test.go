@@ -370,8 +370,8 @@ func TestExtractKeepsRelativeSymlinksInsideTree(t *testing.T) {
 			}
 			fw := filepath.Join(dest, "TokenMetrics.app", "Contents", "Frameworks", "X.framework")
 			for link, want := range map[string]string{
-				filepath.Join(fw, "Versions", "Current"): "A",
-				filepath.Join(fw, "lib"):                 "Versions/Current/lib",
+				filepath.Join(fw, "Versions", "Current"):                                       "A",
+				filepath.Join(fw, "lib"):                                                       "Versions/Current/lib",
 				filepath.Join(dest, "TokenMetrics.app", "Contents", "Resources", "bin-link"):   "../MacOS/tokenmetrics",
 				filepath.Join(dest, "TokenMetrics.app", "Contents", "Resources", "dir", "up2"): "../../MacOS/tokenmetrics",
 			} {
