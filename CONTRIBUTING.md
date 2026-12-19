@@ -15,7 +15,7 @@ Requirements:
 
 - Go (the version in `go.mod`)
 - Node.js 22 and npm
-- Wails CLI v2: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`
+- Wails CLI v2: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`
 - Linux only: `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`
 
 Clone the repository and install dependencies:

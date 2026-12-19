@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  WAILS_VERSION: v2.17.1
+  WAILS_VERSION: v2.17.2
   # Ubuntu 24.04 ships webkit2gtk 4.1 only.
   GOFLAGS: -tags=webkit2_41
 
