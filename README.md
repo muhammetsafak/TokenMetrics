@@ -41,7 +41,7 @@ Node.js 22 with npm, and the Wails CLI v2; on Linux also `libgtk-3-dev` and
 `libwebkit2gtk-4.1-dev`.
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
 git clone https://github.com/muhammetsafak/TokenMetrics.git
 cd TokenMetrics
 wails build
