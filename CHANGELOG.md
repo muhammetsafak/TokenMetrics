@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] - 2026-12-19
+
 ### Added
 
 - In-app updates: the app finds new releases on GitHub, verifies the archive
@@ -14,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   restart. Settings has a new **Güncelleme** tab with the modes **Kapalı**,
   **Sor** (default) and **Otomatik**, an opt-in beta channel and a **Şimdi
   kontrol et** button that also works while updates are off.
+
+### Changed
+
+- Updated dependencies, including Wails 2.17.2, modernc.org/sqlite 1.64.0 and
+  Echo 4.16.3.
 
 ## [0.1.0] - 2026-11-08
 
@@ -31,5 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual entry, CSV import, and JSON and CSV export.
 - Admin API keys stored in the OS keychain.
 
-[Unreleased]: https://github.com/muhammetsafak/TokenMetrics/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/muhammetsafak/TokenMetrics/compare/v0.2.0-rc.1...HEAD
+[0.2.0-rc.1]: https://github.com/muhammetsafak/TokenMetrics/releases/tag/v0.2.0-rc.1
 [0.1.0]: https://github.com/muhammetsafak/TokenMetrics/releases/tag/v0.1.0
