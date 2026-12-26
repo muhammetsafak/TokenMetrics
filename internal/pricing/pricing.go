@@ -348,8 +348,11 @@ type Summary struct {
 	// instead of being reported by the sources.
 	Estimated bool
 	// UnknownModels lists models that have unreported records but no price;
-	// their usage is missing from USD. Sorted, without duplicates.
+	// their usage is missing from USD. Models without any priceable token are
+	// left out: they cost 0 whatever the price. Sorted, without duplicates.
 	UnknownModels []string
+	// UnpricedRecords counts the unreported records of UnknownModels.
+	UnpricedRecords int64
 	// TierUncertainModels lists models with a long-prompt tier that have
 	// records of unknown request count (0) and a prompt over the threshold.
 	// Those were priced at the standard tier, so USD may be too low for them.
@@ -377,7 +380,10 @@ func (p *Pricer) Summarize(inputs []store.CostInput) Summary {
 		}
 		pr, ok := p.Lookup(in.Model)
 		if !ok {
-			unknown[in.Model] = struct{}{}
+			if in.TokenCounts != (store.TokenCounts{}) {
+				unknown[in.Model] = struct{}{}
+				s.UnpricedRecords += in.UnreportedRecords
+			}
 			continue
 		}
 		s.Estimated = true

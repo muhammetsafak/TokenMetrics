@@ -1,5 +1,5 @@
-// Cost display rules for total-only records (records that carry just a combined
-// token count, no input/output split, so they cannot be priced). The backend
+// Cost display rules for records that cannot be priced: total-only ones (just a
+// combined token count, no input/output split) and models without a price. The backend
 // flags this on Totals: costUnavailable (nothing in the set is priceable) and
 // costPartial (costUsd is a lower bound).
 import type { Totals } from './api'
@@ -14,13 +14,23 @@ export function costText(t: Totals): string {
   return formatUSD(t.costUsd)
 }
 
+/** Why part of the usage has no cost; both reasons can apply at once. */
+function uncostedReasons(t: Totals): string {
+  const reasons: string[] = []
+  if (t.unknownModels.length > 0) reasons.push(`fiyatı bilinmeyen model (${t.unknownModels.join(', ')})`)
+  if (t.uncostedTotalOnlyTokens > 0) {
+    reasons.push(`girdi/çıktı ayrımı olmayan ${formatInt(t.uncostedTotalOnlyTokens)} token`)
+  }
+  return reasons.join('; ')
+}
+
 /** Tooltip that explains a not-computable or lower-bound cost; undefined for a plain one. */
 export function costHint(t: Totals): string | undefined {
   if (t.costUnavailable) {
-    return 'Bu kayıtlar yalnız toplam token içeriyor (girdi/çıktı ayrımı yok); fiyatlanamadığı için maliyet hesaplanamadı. Maliyet 0 $ değildir.'
+    return `Maliyet hesaplanamadı: ${uncostedReasons(t)}. Maliyet 0 $ değildir.`
   }
   if (t.costPartial) {
-    return `Alt sınır: yalnız toplam token yazan kayıtların ${formatInt(t.uncostedTotalOnlyTokens)} token'ı fiyatlanamadı ve maliyete dahil değil.`
+    return `Alt sınır, bazı kayıtlar maliyete dahil değil: ${uncostedReasons(t)}.`
   }
   return undefined
 }

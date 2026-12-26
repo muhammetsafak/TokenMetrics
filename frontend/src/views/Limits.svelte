@@ -11,6 +11,7 @@
   import {
     limitLevel as level,
     limitPercentText as percentText,
+    isLowerBound,
     limitUsedText as usedText,
     limitValue as value,
   } from '../lib/limits'
@@ -58,7 +59,7 @@
       {:else}
         <ul class="bars">
           {#each $limits.data.limits as l (`${l.service}|${l.kind}`)}
-            {@const lower = l.missingTotalOnlyTokens > 0}
+            {@const lower = isLowerBound(l)}
             {@const lv = level(l.ratio, lower)}
             <li>
               <div class="row">
@@ -66,7 +67,7 @@
                 <p class="nums">
                   <span class="num"><strong>{usedText(l)}</strong> / {value(l.metric, l.limit)}</span>
                   <span class="muted">({METRIC_LABELS[l.metric] ?? l.metric})</span>
-                  {#if lower}<EstimatedBadge kind="bound" title="Yalnız toplam token yazan kayıtlar bu ölçüt için sayılamadı; gerçek kullanım daha yüksek." />{/if}
+                  {#if lower}<EstimatedBadge kind="bound" title="Bazı kayıtlar bu ölçüt için sayılamadı; gerçek kullanım daha yüksek." />{/if}
                 </p>
               </div>
               <div
@@ -86,6 +87,11 @@
                   {#if l.kind === 'weekly'}Sıfırlanma: {formatDateTime(l.windowEndMs)}{:else}Pencere: son 5 saat (kayan){/if}
                 </span>
               </p>
+              {#if l.unknownModels.length > 0}
+                <p class="muted small" role="note">
+                  Alt sınır: fiyatı bilinmeyen modeller sayılamadı ({l.unknownModels.join(', ')}); gerçek kullanım daha yüksek.
+                </p>
+              {/if}
               {#if l.missingTotalOnlyTokens > 0}
                 <p class="muted small" role="note">
                   Alt sınır: yalnız toplam token yazan kayıtların {formatInt(l.missingTotalOnlyTokens)} token'ı bu ölçüt için sayılamadı;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type LimitItem, type LimitsData } from '../lib/api'
   import { formatDateTime, LIMIT_KIND_LABELS, serviceLabel } from '../lib/format'
-  import { limitLevel, limitPercentText, limitUsedText, limitValue } from '../lib/limits'
+  import { isLowerBound, limitLevel, limitPercentText, limitUsedText, limitValue } from '../lib/limits'
   import { createLoader, dataVersion, view } from '../lib/stores'
   import EstimatedBadge from './EstimatedBadge.svelte'
 
@@ -52,7 +52,7 @@
   {:else}
     <ul class="rows">
       {#each shown as l (key(l))}
-        {@const lower = l.missingTotalOnlyTokens > 0}
+        {@const lower = isLowerBound(l)}
         {@const lv = limitLevel(l.ratio, lower)}
         <li>
           <div class="line">
