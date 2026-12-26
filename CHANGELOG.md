@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Prices for Claude Fable 5.2, Claude Opus 5.6 and Claude Sonnet 5.6.
 
+### Changed
+
+- Gemini 4 Argon is priced at its list price ($4 input, $20 output, $0.20 cache
+  read per 1M tokens); the promotional price ended on 2026-11-30.
+
 ### Fixed
 
 - Usage of models without a known price no longer shows a cost of $0.00: it
