@@ -271,6 +271,10 @@ func TestDefaultsAreSane(t *testing.T) {
 			t.Errorf("%s cache_read = %v, want %v", name, got, want)
 		}
 	}
+	// The promotional Gemini 4 Argon price ended on 2026-11-30.
+	if e := tbl.Models["gemini-4-argon"]; e.Input != 4 || e.Output != 20 || !near(e.CacheRead, 0.20) || e.ValidUntil != "" {
+		t.Errorf("gemini-4-argon = %+v, want the list price 4/20/0.20 without an end date", e)
+	}
 	// OpenAI GPT-5.6 charges for cache writes: 30m write -> cache_write_5m,
 	// 12h write -> cache_write_1h.
 	writes := map[string][2]float64{
