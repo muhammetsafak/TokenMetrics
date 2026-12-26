@@ -417,6 +417,13 @@ func TestBreakdownCompareSessions(t *testing.T) {
 		t.Error("CostTruncated set under the cap")
 	}
 	for _, r := range all.Rows {
+		if r.Key == "s2" {
+			// Only the unpriced model: "not computable" instead of a cost of 0.
+			if r.Totals.CostUSD != nil || !r.Totals.CostUnavailable {
+				t.Errorf("session s2 = %+v; want costUnavailable", r.Totals)
+			}
+			continue
+		}
 		if r.Totals.CostUSD == nil {
 			t.Errorf("session %s has no cost", r.Key)
 			continue
@@ -733,5 +740,53 @@ func TestTotalOnlyCostIsUnavailable(t *testing.T) {
 	}
 	if only.Today.CostUSD != nil || !only.Today.CostUnavailable || only.Today.TotalTokens != 4000 {
 		t.Errorf("total-only source today = %+v; want costUnavailable and no cost", only.Today)
+	}
+}
+
+func TestUnknownModelCostIsUnavailable(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	s := newService(t, st)
+	insert(t, st,
+		rec("u1", day(0, 9), model.SourceClaudeCode, "anthropic", "unpriced-model", "/p", "s1", 1000, 500, 0),
+		rec("c1", day(0, 10), model.SourceClaudeCode, "anthropic", "claude-sonnet-5-5", "/p", "s2", 1000, 500, 0),
+	)
+
+	// A model without a price has no cost, not a cost of 0.
+	bd, err := s.Breakdown(ctx, FilterDTO{}, "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := map[string]TotalsDTO{}
+	for _, r := range bd.Rows {
+		byKey[r.Key] = r.Totals
+	}
+	u, c := byKey["unpriced-model"], byKey["claude-sonnet-5-5"]
+	if u.CostUSD != nil || !u.CostUnavailable || u.CostPartial || len(u.UnknownModels) != 1 {
+		t.Errorf("unpriced model = %+v; want costUnavailable and no cost", u)
+	}
+	if c.CostUSD == nil || *c.CostUSD <= 0 || c.CostUnavailable || c.CostPartial {
+		t.Errorf("priced model = %+v; want a normal cost", c)
+	}
+
+	// Mixed set: the priced part is a lower bound.
+	sum, err := s.Summary(ctx, FilterDTO{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := sum.Today; d.CostUSD == nil || *d.CostUSD != *c.CostUSD || !d.CostPartial || d.CostUnavailable {
+		t.Errorf("today = %+v; want a lower bound of %v", d, *c.CostUSD)
+	}
+
+	// Together with a total-only record nothing in the set can be priced.
+	totalOnly := rec("t1", day(0, 11), model.SourceCodexCLI, "openai", "gpt-5.5", "/q", "s3", 0, 0, 0)
+	totalOnly.TotalOnly, totalOnly.TotalOnlyTokens = true, 4000
+	insert(t, st, totalOnly)
+	both, err := s.Summary(ctx, FilterDTO{Models: []string{"unpriced-model", "gpt-5.5"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := both.Today; d.CostUSD != nil || !d.CostUnavailable {
+		t.Errorf("unpriced + total-only = %+v; want costUnavailable", d)
 	}
 }

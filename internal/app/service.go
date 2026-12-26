@@ -497,8 +497,8 @@ func totalsDTO(t store.Totals, c *pricing.Summary) TotalsDTO {
 		d.UnknownModels = nonNil(c.UnknownModels)
 		d.TierUncertainModels = nonNil(c.TierUncertainModels)
 		d.UncostedTotalOnlyTokens = c.TotalOnlyTokens
-		if c.TotalOnlyRecords > 0 {
-			if c.TotalOnlyRecords >= t.RecordCount {
+		if uncosted := c.TotalOnlyRecords + c.UnpricedRecords; uncosted > 0 {
+			if uncosted >= t.RecordCount {
 				// Nothing in the set can be priced: not computable, not 0.
 				d.CostUSD = nil
 				d.CostUnavailable = true

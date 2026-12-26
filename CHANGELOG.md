@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Prices for Claude Fable 5.2, Claude Opus 5.6 and Claude Sonnet 5.6.
+
+### Fixed
+
+- Usage of models without a known price no longer shows a cost of $0.00: it
+  shows "hesaplanamadı", and totals that include it are marked as a lower
+  bound (≥). Cost limits follow the same rule.
+
 ## [0.2.0-rc.1] - 2026-12-19
 
 ### Added

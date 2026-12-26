@@ -39,13 +39,14 @@ type TotalsDTO struct {
 
 	// CostUSD is absent for rows beyond the per-row cost cap (BreakdownDTO.CostTruncated).
 	CostUSD *float64 `json:"costUsd,omitempty"`
-	// CostUnavailable is true when the cost could not be computed because every
-	// record of the set is total-only (no split to price, see TotalOnlyTokens).
+	// CostUnavailable is true when the cost could not be computed because no
+	// record of the set can be priced: each is total-only (no split to price, see
+	// TotalOnlyTokens) or of a model without a price (UnknownModels).
 	// CostUSD is then absent; that is "not computable", not a cost of 0.
 	CostUnavailable bool `json:"costUnavailable"`
-	// CostPartial is true when some, but not all, records are total-only and
-	// carry no reported cost: CostUSD leaves their tokens out
-	// (UncostedTotalOnlyTokens) and is a lower bound.
+	// CostPartial is true when some, but not all, records cannot be priced and
+	// carry no reported cost: CostUSD leaves them out (UncostedTotalOnlyTokens,
+	// UnknownModels) and is a lower bound.
 	CostPartial             bool  `json:"costPartial"`
 	UncostedTotalOnlyTokens int64 `json:"uncostedTotalOnlyTokens"`
 	// CostEstimated is true when part of CostUSD comes from the price table

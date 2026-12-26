@@ -95,7 +95,7 @@ func TestCostReportedWins(t *testing.T) {
 
 func TestCostUnknownModel(t *testing.T) {
 	p := mustPricer(t)
-	for _, name := range []string{"", "mystery-model", "claude-opus-5-6"} {
+	for _, name := range []string{"", "mystery-model", "claude-opus-5-99"} {
 		usd, estimated, known := p.Cost(sonnetRecord(name))
 		if known || estimated || usd != 0 {
 			t.Errorf("model %q: got %v estimated=%v known=%v, want 0 false false", name, usd, estimated, known)
@@ -133,8 +133,8 @@ func TestModelMatching(t *testing.T) {
 		t.Error("claude-opus-5-5 resolved to the claude-opus-5 price")
 	}
 	// A newer, unlisted version must not silently take an older price.
-	if _, ok := p.Lookup("claude-opus-5-6"); ok {
-		t.Error("claude-opus-5-6 should be unknown")
+	if _, ok := p.Lookup("claude-opus-5-99"); ok {
+		t.Error("claude-opus-5-99 should be unknown")
 	}
 	if _, ok := p.Lookup("gpt-5.4-turbo"); ok {
 		t.Error("gpt-5.4-turbo should be unknown")
@@ -228,12 +228,13 @@ func TestDefaultsAreSane(t *testing.T) {
 		}
 		if e.Service == model.ServiceAnthropic {
 			// Anthropic cache pricing: write 1.25x (5m) / 2x (1h); read 0.1x, except
-			// 0.05x on Opus 5.5 / Sonnet 5.5 and 0.025x on Fable 5.1 / Mythos 5.1.
+			// 0.05x on Opus and Sonnet 5.5 / 5.6 and 0.025x on Fable 5.1 / 5.2 and
+			// Mythos 5.1.
 			readMult := 0.1
 			switch name {
-			case "claude-opus-5-5", "claude-sonnet-5-5":
+			case "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5":
 				readMult = 0.05
-			case "claude-fable-5-1", "claude-mythos-5-1":
+			case "claude-fable-5-2", "claude-fable-5-1", "claude-mythos-5-1":
 				readMult = 0.025
 			}
 			if !near(e.CacheWrite5m, e.Input*1.25) || !near(e.CacheWrite1h, e.Input*2) || !near(e.CacheRead, e.Input*readMult) {
@@ -248,6 +249,7 @@ func TestDefaultsAreSane(t *testing.T) {
 	}
 	// Spot-check the documented Anthropic list prices.
 	spot := map[string][2]float64{
+		"claude-opus-5-6": {4, 20}, "claude-sonnet-5-6": {2, 10}, "claude-fable-5-2": {8, 40},
 		"claude-opus-5-5": {4, 20}, "claude-sonnet-5-5": {2, 10}, "claude-haiku-5-5": {0.10, 0.50},
 		"claude-haiku-4-5": {1, 5}, "claude-fable-5-1": {10, 50},
 		"claude-opus-4-1": {15, 75}, "claude-opus-4": {15, 75}, "claude-sonnet-4": {3, 15},
@@ -260,6 +262,7 @@ func TestDefaultsAreSane(t *testing.T) {
 	// Cache-read prices from the official Anthropic pricing page (Sonnet 5.5 is
 	// $0.10, not $0.20: footnote 2, 0.05x of the base input price).
 	reads := map[string]float64{
+		"claude-sonnet-5-6": 0.10, "claude-opus-5-6": 0.20, "claude-fable-5-2": 0.20,
 		"claude-sonnet-5-5": 0.10, "claude-sonnet-5": 0.20, "claude-opus-5-5": 0.20, "claude-opus-5": 0.50,
 		"claude-haiku-5-5": 0.01, "claude-fable-5-1": 0.25, "claude-fable-5": 1.00, "claude-sonnet-4-6": 0.30,
 	}
@@ -465,6 +468,7 @@ func TestSummarize(t *testing.T) {
 		},
 		{Model: "mystery-model", TokenCounts: store.TokenCounts{InputTokens: 999}, UnreportedRecords: 1},
 		{Model: "another-unknown", ReportedRecords: 1, ReportedCostUSD: 0.5}, // reported: no price needed
+		{Model: "unknown-without-tokens", UnreportedRecords: 4},              // costs 0 whatever the price
 	}
 	s := p.Summarize(inputs)
 	if !near(s.USD, 3.91) {
@@ -475,6 +479,9 @@ func TestSummarize(t *testing.T) {
 	}
 	if len(s.UnknownModels) != 1 || s.UnknownModels[0] != "mystery-model" {
 		t.Errorf("UnknownModels = %v, want [mystery-model]", s.UnknownModels)
+	}
+	if s.UnpricedRecords != 1 {
+		t.Errorf("UnpricedRecords = %d, want 1", s.UnpricedRecords)
 	}
 
 	// Only reported costs: exact, not estimated.

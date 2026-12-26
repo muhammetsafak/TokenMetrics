@@ -43,7 +43,9 @@
     </p>
   {/if}
   {#if unknown.length > 0}
-    <p><strong>Fiyatı bilinmeyen modeller</strong> maliyete dahil değil: {unknown.join(', ')}.</p>
+    <p><strong>Fiyatı bilinmeyen modeller</strong> maliyete dahil değil: {unknown.join(', ')}. Yalnız bu modellerden
+      oluşan satırlarda maliyet "hesaplanamadı" görünür, karışık toplamlarda alt sınırdır (≥). Fiyatı Ayarlar › Fiyatlar'dan
+      girebilirsiniz.</p>
   {/if}
   {#if extra}<p>{extra}</p>{/if}
 </div>
