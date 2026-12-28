@@ -59,8 +59,8 @@
       {:else}
         <ul class="bars">
           {#each $limits.data.limits as l (`${l.service}|${l.kind}`)}
-            {@const lower = isLowerBound(l)}
-            {@const lv = level(l.ratio, lower)}
+            {const lower = $derived(isLowerBound(l))}
+            {const lv = $derived(level(l.ratio, lower))}
             <li>
               <div class="row">
                 <h3>{title(l)} <EstimatedBadge /></h3>

@@ -73,7 +73,7 @@
         {#each columns as col (col.key)}
           <th
             scope="col"
-            class:right={col.align === 'right'}
+            class={{ right: col.align === 'right' }}
             aria-sort={sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
           >
             <button type="button" class="sort" title={col.hint} onclick={() => toggle(col.key)}>
@@ -86,9 +86,9 @@
     </thead>
     <tbody>
       {#each sorted as row (rowKey(row))}
-        <tr class:selected={selectedKey !== null && selectedKey === rowKey(row)}>
+        <tr class={{ selected: selectedKey !== null && selectedKey === rowKey(row) }}>
           {#each columns as col (col.key)}
-            <td class:right={col.align === 'right'} title={col.title?.(row)}>
+            <td class={{ right: col.align === 'right' }} title={col.title?.(row)}>
               {#if col.primary && onRowClick}
                 <button
                   type="button"
@@ -108,7 +108,7 @@
       <tfoot>
         <tr>
           {#each columns as col, i (col.key)}
-            <td class:right={col.align === 'right'}>{footer[col.key] ?? (i === 0 ? 'Toplam' : '')}</td>
+            <td class={{ right: col.align === 'right' }}>{footer[col.key] ?? (i === 0 ? 'Toplam' : '')}</td>
           {/each}
         </tr>
       </tfoot>

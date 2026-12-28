@@ -198,7 +198,7 @@
     </section>
 
     {#if draft}
-      {@const d = draft}
+      {const d = $derived(draft)}
       <section class="card" aria-label="Fiyat düzenleme" bind:this={editor}>
         <div class="section-head">
           <h2>{d.row ? `${d.row.model} fiyatı` : 'Özel model ekle'}</h2>
@@ -213,7 +213,7 @@
           {/if}
           <div class="fields">
             {#each FIELDS as f (f.key)}
-              {@const def = d.row?.default?.[f.key]}
+              {const def = $derived(d.row?.default?.[f.key])}
               <div class="field">
                 <label for="p-{f.key}">{f.label}</label>
                 <input

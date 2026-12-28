@@ -52,12 +52,12 @@
   {:else}
     <ul class="rows">
       {#each shown as l (key(l))}
-        {@const lower = isLowerBound(l)}
-        {@const lv = limitLevel(l.ratio, lower)}
+        {const lower = $derived(isLowerBound(l))}
+        {const lv = $derived(limitLevel(l.ratio, lower))}
         <li>
           <div class="line">
             <span class="name">{rowLabel(l)}</span>
-            <span class="pct num" class:over={lv.id === 'over'}>{limitPercentText(l)}</span>
+            <span class={['pct num', { over: lv.id === 'over' }]}>{limitPercentText(l)}</span>
           </div>
           <div
             class="track"

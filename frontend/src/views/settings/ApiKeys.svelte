@@ -99,8 +99,8 @@
 
     <ul class="list">
       {#each $keys.data.keys as k (k.provider)}
-        {@const help = HELP[k.provider]}
-        {@const unavailable = !!$keys.data.keychainError}
+        {const help = $derived(HELP[k.provider])}
+        {const unavailable = $derived(!!$keys.data.keychainError)}
         <li class="card">
           <div class="head">
             <h3>{k.label}</h3>
