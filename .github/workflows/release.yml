@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WAILS_VERSION: v2.17.3
+  WAILS_VERSION: v2.17.4
 
 jobs:
   prepare:
