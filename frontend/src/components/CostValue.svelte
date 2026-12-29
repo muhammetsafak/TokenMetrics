@@ -22,7 +22,7 @@
   )
 </script>
 
-<span class="cost-text" class:na={totals.costUnavailable} title={hint}>{costText(totals)}</span>
+<span class={['cost-text', { na: totals.costUnavailable }]} title={hint}>{costText(totals)}</span>
 {#if !totals.costUnavailable}
   {#if totals.costEstimated}<EstimatedBadge />{/if}
   {#if bound}<EstimatedBadge kind="bound" title={boundHint} />{/if}

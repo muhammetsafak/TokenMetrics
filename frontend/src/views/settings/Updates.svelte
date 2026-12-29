@@ -139,7 +139,7 @@
     <section class="card block" aria-labelledby="upd-version">
       <div class="head">
         <h3 id="upd-version">Sürüm</h3>
-        <button type="button" class="btn" class:spinning={phase === 'checking'} disabled={working || phase === 'dev_build'} onclick={check}>
+        <button type="button" class={['btn', { spinning: phase === 'checking' }]} disabled={working || phase === 'dev_build'} onclick={check}>
           <svg class="refresh" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M20 11a8 8 0 0 0-14.4-4.4L4 8.5" />
             <path d="M4 4v4.5h4.5" />

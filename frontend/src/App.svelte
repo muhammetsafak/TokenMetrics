@@ -43,7 +43,7 @@
   <header class="top">
     <div class="brand">
       <h1><Logo size={36} wordmark /></h1>
-      <p class="status" class:scanning={$scan.scanning} aria-live="polite">
+      <p class={['status', { scanning: $scan.scanning }]} aria-live="polite">
         <span class="dot" aria-hidden="true"></span>
         <span>
           {#if $scan.scanning}
@@ -62,7 +62,7 @@
         <button type="button" aria-current={$view === v.id ? 'page' : undefined} onclick={() => view.set(v.id)}>{v.label}</button>
       {/each}
     </nav>
-    <button type="button" class="btn btn-primary scan" class:spinning={$scan.scanning} disabled={$scan.scanning} onclick={startScan}>
+    <button type="button" class={['btn btn-primary scan', { spinning: $scan.scanning }]} disabled={$scan.scanning} onclick={startScan}>
       <svg class="refresh" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
         <path d="M20 11a8 8 0 0 0-14.4-4.4L4 8.5" />
         <path d="M4 4v4.5h4.5" />
